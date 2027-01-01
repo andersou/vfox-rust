@@ -19,15 +19,18 @@ local utils = require("utils")
 --- @param ctx table
 --- @field ctx.sdkInfo table SDK information; ctx.sdkInfo['rust'].path is the install directory
 function PLUGIN:PostInstall(ctx)
-    if RUNTIME.osType:lower() == "windows" then
-        -- The Windows archive layout/installer differs; only handle unix-style tarballs.
-        return
-    end
-
     local path = ctx.sdkInfo["rust"].path
     local triple = utils:getTargetTriple(RUNTIME.osType, RUNTIME.archType)
 
     local dst = path .. "/rustc/lib/rustlib/" .. triple
+    if RUNTIME.osType:lower() == "windows" then
+        -- The MSVC tarball also ships std separately. Keep rustc's own
+        -- target tools intact and avoid shell quoting or symlink privileges.
+        local fs = require("fs")
+        local src = path .. "/rust-std-" .. triple .. "/lib/rustlib/" .. triple
+        fs.copy(src .. "/lib", dst .. "/lib")
+        return
+    end
 
     local cmd = string.format(
         'set -e; mkdir -p "%s"; ' ..
